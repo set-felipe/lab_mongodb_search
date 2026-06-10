@@ -1,0 +1,13 @@
+beautifulsoup4>=4.12.0
+lxml>=5.0.0
+requests
+httpx
+fastapi
+uvicorn[standard]
+playwright
+pymongo
+sentence-transformers
+voyageai
+openai
+pydantic
+python-dotenv

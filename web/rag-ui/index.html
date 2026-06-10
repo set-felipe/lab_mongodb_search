@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title> • Assistente de Editais</title>
+  <meta name="description" content="Interface de chat para consultar editais com RAG, busca vetorial e resposta assistida por LLM." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'dark-blue': '#0F172A',
+            'petroleum-blue': '#006B5F',
+            'cyan-light': '#18A999',
+            'navy-dark': '#10201D',
+            'brand-bg': '#F7FAF8',
+            'brand-section': '#FFFFFF',
+            'brand-primary': '#006B5F',
+            'brand-accent': '#18A999',
+            'brand-text': '#10201D',
+            'brand-secondary': '#DDE8E4'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif']
+          },
+          boxShadow: {
+            soft: '0 18px 55px rgba(15, 23, 42, 0.08)'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .gradient-text {
+      background-image: linear-gradient(to right, #10201D, #18A999);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .glass {
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .soft-border {
+      border: 1px solid rgba(16,32,29,0.10);
+    }
+
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: rgba(0,107,95,0.22);
+      border-radius: 999px;
+    }
+
+    .animate-float-data-1 { animation: float-data-1 8s ease-in-out infinite; }
+    .animate-float-data-2 { animation: float-data-2 10s ease-in-out infinite; }
+    .animate-float-data-3 { animation: float-data-3 12s ease-in-out infinite; }
+    .animate-float-data-4 { animation: float-data-4 9s ease-in-out infinite; }
+    .animate-float-data-5 { animation: float-data-5 11s ease-in-out infinite; }
+    .animate-float-data-6 { animation: float-data-6 7s ease-in-out infinite; }
+    .animate-float-data-7 { animation: float-data-7 13s ease-in-out infinite; }
+    .animate-float-data-8 { animation: float-data-8 6s ease-in-out infinite; }
+
+    @keyframes float-data-1 { 0%,100%{transform:translateY(0) translateX(0) scale(1);opacity:.2}50%{transform:translateY(-15px) translateX(10px) scale(1.05);opacity:.3}}
+    @keyframes float-data-2 { 0%,100%{transform:translateY(0) translateX(0) scale(1);opacity:.2}50%{transform:translateY(-12px) translateX(-8px) scale(1.05);opacity:.3}}
+    @keyframes float-data-3 { 0%,100%{transform:translateY(0) translateX(0) scale(1);opacity:.18}50%{transform:translateY(-18px) translateX(12px) scale(1.06);opacity:.28}}
+    @keyframes float-data-4 { 0%,100%{transform:translateY(0) translateX(0) scale(1);opacity:.18}50%{transform:translateY(-10px) translateX(-5px) scale(1.04);opacity:.28}}
+    @keyframes float-data-5 { 0%,100%{transform:translateY(0) translateX(0) scale(1);opacity:.16}50%{transform:translateY(-14px) translateX(6px) scale(1.05);opacity:.26}}
+    @keyframes float-data-6 { 0%,100%{transform:translateY(0) translateX(0) scale(1);opacity:.2}50%{transform:translateY(-16px) translateX(-10px) scale(1.05);opacity:.3}}
+    @keyframes float-data-7 { 0%,100%{transform:translateY(0) translateX(0) scale(1);opacity:.16}50%{transform:translateY(-13px) translateX(8px) scale(1.04);opacity:.26}}
+    @keyframes float-data-8 { 0%,100%{transform:translateY(0) translateX(0) scale(1);opacity:.18}50%{transform:translateY(-11px) translateX(-7px) scale(1.04);opacity:.28}}
+
+    .message-enter {
+      animation: slideIn .22s ease-out;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .typing-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #18A999;
+      animation: pulseDot 1s infinite ease-in-out;
+    }
+
+    .typing-dot:nth-child(2) { animation-delay: 0.15s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.3s; }
+
+    @keyframes pulseDot {
+      0%, 80%, 100% { transform: scale(0.7); opacity: 0.35; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+  </style>
+</head>
+<body class="bg-brand-bg text-brand-text font-sans overflow-x-hidden">
+  <div class="pointer-events-none fixed inset-0 z-0">
+    <div class="absolute inset-0 bg-[linear-gradient(180deg,#ffffff_0%,#f7faf8_46%,#eef6f2_100%)]"></div>
+    <div class="absolute inset-x-0 top-0 h-64 bg-[radial-gradient(circle_at_50%_0%,rgba(24,169,153,0.16),rgba(247,250,248,0)_62%)]"></div>
+    <div class="absolute inset-0 opacity-[0.035]" style="background-image: linear-gradient(rgba(16,32,29,0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(16,32,29,0.35) 1px, transparent 1px); background-size: 42px 42px;"></div>
+
+    <div class="absolute top-24 left-8 rounded-full border border-brand-secondary bg-white/70 px-4 py-2 text-sm font-medium text-slate-500 shadow-sm animate-float-data-1">RAG</div>
+    <div class="absolute top-28 right-12 rounded-full border border-brand-secondary bg-white/70 px-4 py-2 text-sm font-medium text-slate-500 shadow-sm animate-float-data-3">Vector Search</div>
+    <div class="absolute bottom-20 left-12 rounded-full border border-brand-secondary bg-white/70 px-4 py-2 text-sm font-medium text-slate-500 shadow-sm animate-float-data-6">MongoDB</div>
+  </div>
+
+  <nav class="fixed top-0 w-full bg-white/85 backdrop-blur-md z-50 border-b border-brand-secondary">
+    <div class="w-full px-4 lg:px-6">
+      <div class="flex justify-between items-center h-16">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-brand-primary flex items-center justify-center shadow-sm">
+            <span class="text-white font-bold">B</span>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-[0.28em] text-slate-500">Assistente de Editais</div>
+            <h1 class="text-lg font-bold gradient-text"></h1>
+          </div>
+        </div>
+        <div class="hidden md:flex items-center gap-2 text-sm">
+          <span class="px-3 py-1.5 rounded-full border border-brand-secondary bg-white text-slate-600 shadow-sm">Chat + Query Flow</span>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="relative z-10 pt-20 min-h-screen">
+    <div class="px-4 lg:px-6 pb-8">
+      <div class="mx-auto grid max-w-6xl grid-cols-1 gap-6">
+        <!-- Chat -->
+        <section class="min-w-0 h-[calc(100vh-7rem)] flex flex-col glass soft-border rounded-3xl shadow-soft overflow-hidden">
+          <header class="px-5 py-4 border-b border-brand-secondary flex items-center justify-between gap-4">
+            <div>
+              <div class="text-xs uppercase tracking-[0.25em] text-brand-primary">Chat com LLM</div>
+              <h2 class="text-xl font-semibold text-brand-text mt-1">Assistente de consulta semântica</h2>
+            </div>
+            <div class="hidden sm:flex items-center gap-2 text-xs">
+              <span class="px-3 py-1.5 rounded-full border border-brand-secondary bg-brand-bg text-slate-600">Modelo: <span id="modelBadge">gpt-4o-mini</span></span>
+              <span class="px-3 py-1.5 rounded-full border border-brand-secondary bg-brand-bg text-slate-600">Top-k: <span id="topKBadge">5</span></span>
+              <button id="openDocsBtn" class="inline-flex items-center gap-2 rounded-full border border-brand-primary bg-white px-3 py-1.5 font-medium text-brand-primary shadow-sm transition hover:bg-emerald-50">
+                Docs <span id="docsCountBadge" class="rounded-full bg-brand-primary px-2 py-0.5 text-[10px] text-white">0</span>
+              </button>
+            </div>
+          </header>
+
+          <div id="chatMessages" class="flex-1 overflow-y-auto scrollbar-thin px-4 md:px-6 py-5 space-y-4 bg-[linear-gradient(180deg,rgba(247,250,248,0.75),rgba(255,255,255,0.95))]">
+            <div class="message-enter flex gap-3 max-w-4xl">
+              <div class="w-10 h-10 rounded-2xl bg-brand-primary flex items-center justify-center text-white font-bold shrink-0">B</div>
+              <div class="rounded-3xl rounded-tl-md border border-brand-secondary bg-white px-5 py-4 text-sm text-slate-700 leading-relaxed shadow-sm max-w-3xl">
+                Olá. Posso responder perguntas sobre sua base de editais, trazendo trechos recuperados do RAG e explicando a resposta em linguagem natural.
+              </div>
+            </div>
+          </div>
+
+
+          <footer class="p-4 md:p-5 border-t border-brand-secondary bg-white">
+            <div class="rounded-3xl border border-brand-secondary bg-brand-bg p-3 md:p-4">
+              <div class="flex items-start gap-3">
+                <textarea id="promptInput" rows="3" placeholder="Pergunte, por exemplo: Quais editais ativos citam certificado digital?" class="flex-1 resize-none bg-transparent text-slate-800 placeholder-slate-400 focus:outline-none px-2 py-2"></textarea>
+                <button id="sendBtn" class="shrink-0 inline-flex items-center justify-center px-5 py-3 rounded-2xl text-sm font-semibold bg-brand-primary text-white hover:bg-brand-accent transition shadow-sm">
+                  Enviar
+                </button>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+                <div>Enter envia • Shift + Enter quebra linha</div>
+                <div class="flex items-center gap-2">
+                  <button id="openDocsMobileBtn" class="inline-flex sm:hidden items-center gap-2 rounded-full border border-brand-primary bg-white px-3 py-1.5 font-medium text-brand-primary shadow-sm transition hover:bg-emerald-50">
+                    Docs <span id="docsCountMobileBadge" class="rounded-full bg-brand-primary px-2 py-0.5 text-[10px] text-white">0</span>
+                  </button>
+                  <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-brand-secondary bg-white">
+                    <span>Top-k</span>
+                    <input id="topKInput" type="number" min="1" max="10" value="5" class="w-12 bg-transparent text-slate-800 focus:outline-none" />
+                  </label>
+                  <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-brand-secondary bg-white">
+                    <input id="mockToggle" type="checkbox" checked class="accent-cyan-light" />
+                    <span>Usar mock se API falhar</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </footer>
+        </section>
+
+        <!-- Fluxo da query -->
+        <section id="queryFlow" class="min-w-0 min-h-[calc(100vh-7rem)] glass soft-border rounded-3xl shadow-soft overflow-y-auto scrollbar-thin p-4 md:p-5 scroll-mt-20">
+          <div>
+            <div class="text-xs uppercase tracking-[0.25em] text-brand-primary">Fluxo da query</div>
+            <h2 class="text-xl font-semibold text-brand-text mt-1">Pipeline de busca</h2>
+          </div>
+
+          <div id="queryFlowSteps" class="mt-4 grid gap-2"></div>
+
+          <div class="mt-4 rounded-2xl border border-brand-secondary bg-white p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div id="queryFlowEyebrow" class="text-xs uppercase tracking-[0.22em] text-brand-primary">Aguardando prompt</div>
+                <h3 id="queryFlowTitle" class="mt-2 text-base font-semibold text-brand-text">Execute uma consulta</h3>
+              </div>
+              <span id="queryFlowType" class="rounded-full border border-brand-secondary bg-brand-bg px-3 py-1.5 text-xs text-slate-600">Sem plano</span>
+            </div>
+            <p id="queryFlowSummary" class="mt-3 text-sm leading-relaxed text-slate-600">
+              Quando você enviar uma pergunta, esta tela mostra as saídas de cada etapa do fluxo.
+            </p>
+            <pre id="queryFlowPreview" class="mt-4 max-h-[55vh] overflow-auto scrollbar-thin rounded-2xl border border-brand-secondary bg-slate-950 p-4 text-[11px] leading-relaxed text-slate-100"><code>{}</code></pre>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="docsModal" class="fixed inset-0 z-[80] hidden">
+    <div id="docsModalBackdrop" class="absolute inset-0 bg-slate-950/45 backdrop-blur-sm"></div>
+    <section class="absolute inset-x-4 top-8 bottom-8 mx-auto flex max-w-5xl flex-col overflow-hidden rounded-3xl border border-brand-secondary bg-white shadow-soft">
+      <header class="flex items-start justify-between gap-4 border-b border-brand-secondary bg-brand-bg px-5 py-4">
+        <div>
+          <div class="text-xs uppercase tracking-[0.25em] text-brand-primary">Documentos encontrados</div>
+          <h2 class="mt-1 text-xl font-semibold text-brand-text">Resultados da última pesquisa</h2>
+          <p id="docsModalSubtitle" class="mt-2 text-sm text-slate-500">Execute uma consulta para carregar documentos.</p>
+        </div>
+        <button id="closeDocsBtn" aria-label="Fechar documentos" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-brand-secondary bg-white text-xl leading-none text-slate-500 transition hover:border-brand-primary hover:text-brand-primary">×</button>
+      </header>
+      <div id="docsModalList" class="flex-1 overflow-y-auto scrollbar-thin bg-white p-5">
+        <div class="rounded-2xl border border-brand-secondary bg-brand-bg p-5 text-sm text-slate-600">
+          Nenhum documento carregado ainda.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const API_ENDPOINT = window.CHAT_API_ENDPOINT || '/api/chat';
+    const AGENTIC_SEARCH_ENDPOINT = window.AGENTIC_SEARCH_API_ENDPOINT || '/agentic-search/search';
+
+    const el = {
+      chatMessages: document.getElementById('chatMessages'),
+      promptInput: document.getElementById('promptInput'),
+      sendBtn: document.getElementById('sendBtn'),
+      modelBadge: document.getElementById('modelBadge'),
+      topKBadge: document.getElementById('topKBadge'),
+      topKInput: document.getElementById('topKInput'),
+      mockToggle: document.getElementById('mockToggle'),
+      openDocsBtn: document.getElementById('openDocsBtn'),
+      openDocsMobileBtn: document.getElementById('openDocsMobileBtn'),
+      docsCountBadge: document.getElementById('docsCountBadge'),
+      docsCountMobileBadge: document.getElementById('docsCountMobileBadge'),
+      docsModal: document.getElementById('docsModal'),
+      docsModalBackdrop: document.getElementById('docsModalBackdrop'),
+      closeDocsBtn: document.getElementById('closeDocsBtn'),
+      docsModalSubtitle: document.getElementById('docsModalSubtitle'),
+      docsModalList: document.getElementById('docsModalList'),
+      queryFlow: document.getElementById('queryFlow'),
+      queryFlowSteps: document.getElementById('queryFlowSteps'),
+      queryFlowEyebrow: document.getElementById('queryFlowEyebrow'),
+      queryFlowTitle: document.getElementById('queryFlowTitle'),
+      queryFlowType: document.getElementById('queryFlowType'),
+      queryFlowSummary: document.getElementById('queryFlowSummary'),
+      queryFlowPreview: document.getElementById('queryFlowPreview')
+    };
+
+    let lastQueryFlow = {
+      question: '',
+      planner: null,
+      answer: null,
+      activeStep: 'prompt',
+      documents: []
+    };
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function scrollToBottom() {
+      el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+    }
+
+    function getLatestDocuments() {
+      if (Array.isArray(lastQueryFlow.documents) && lastQueryFlow.documents.length) {
+        return lastQueryFlow.documents;
+      }
+
+      const plannerResults = lastQueryFlow.planner?.results;
+      return Array.isArray(plannerResults) ? plannerResults : [];
+    }
+
+    function updateDocsBadge() {
+      const count = getLatestDocuments().length;
+      el.docsCountBadge.textContent = String(count);
+      el.docsCountMobileBadge.textContent = String(count);
+    }
+
+    function formatScore(value) {
+      if (value == null || Number.isNaN(Number(value))) return 'sem score';
+      return `score ${Number(value).toFixed(3)}`;
+    }
+
+    function renderDocsModal() {
+      const docs = getLatestDocuments();
+      el.docsModalSubtitle.textContent = docs.length
+        ? `${docs.length} documento(s) encontrados para a última consulta.`
+        : 'Execute uma consulta para carregar documentos.';
+
+      if (!docs.length) {
+        el.docsModalList.innerHTML = `
+          <div class="rounded-2xl border border-brand-secondary bg-brand-bg p-5 text-sm text-slate-600">
+            Nenhum documento carregado ainda.
+          </div>
+        `;
+        return;
+      }
+
+      el.docsModalList.innerHTML = docs.map((doc, index) => {
+        const title = doc.title || doc.edital_id || doc._id || 'Documento recuperado';
+        const location = [doc.municipio_nome, doc.uf].filter(Boolean).join('/');
+        const meta = [
+          doc.orgao_nome,
+          location,
+          doc.modalidade_licitacao_nome,
+          doc.situacao_nome
+        ].filter(Boolean);
+        const excerpt = doc.chunk_text || doc.excerpt || '';
+
+        return `
+          <article class="mb-4 rounded-3xl border border-brand-secondary bg-white p-5 shadow-sm transition hover:border-brand-primary hover:shadow-soft">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-xs uppercase tracking-[0.2em] text-brand-primary">Documento ${index + 1}</div>
+                <h3 class="mt-2 text-base font-semibold text-brand-text">${escapeHtml(title)}</h3>
+              </div>
+              <span class="rounded-full border border-brand-secondary bg-brand-bg px-3 py-1 text-xs text-slate-600">${escapeHtml(formatScore(doc.score))}</span>
+            </div>
+            ${meta.length ? `
+              <div class="mt-3 flex flex-wrap gap-2">
+                ${meta.map((item) => `<span class="rounded-full border border-brand-secondary bg-brand-bg px-3 py-1 text-xs text-slate-600">${escapeHtml(item)}</span>`).join('')}
+              </div>
+            ` : ''}
+            <p class="mt-4 text-sm leading-relaxed text-slate-600">${escapeHtml(excerpt).slice(0, 900)}${excerpt.length > 900 ? '...' : ''}</p>
+            <pre class="mt-4 max-h-56 overflow-auto scrollbar-thin rounded-2xl border border-brand-secondary bg-slate-950 p-4 text-[11px] leading-relaxed text-slate-100">${escapeHtml(JSON.stringify(doc, null, 2))}</pre>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openDocsModal() {
+      renderDocsModal();
+      el.docsModal.classList.remove('hidden');
+    }
+
+    function closeDocsModal() {
+      el.docsModal.classList.add('hidden');
+    }
+
+    function getQueryFlowSteps() {
+      const planner = lastQueryFlow.planner || {};
+      const plan = planner.plan || {};
+      const metadata = planner.metadata || {};
+      const results = Array.isArray(planner.results) ? planner.results : [];
+      const pipeline = planner.pipeline || [];
+      const filters = plan.filters || {};
+      const semanticQuery = plan.semantic_query || metadata.semantic_query || '';
+
+      return [
+        {
+          id: 'prompt',
+          eyebrow: 'Entrada',
+          title: 'Prompt do usuário',
+          summary: 'Texto enviado pela interface para iniciar o fluxo de busca.',
+          payload: {
+            question: lastQueryFlow.question || 'Nenhuma pergunta enviada ainda.',
+            top_k: Number(el.topKInput.value || 5),
+            ui_filters: {}
+          }
+        },
+        {
+          id: 'understanding',
+          eyebrow: 'Query Understanding',
+          title: 'Filtros e semântica detectados',
+          summary: 'Saída usada para decidir se a busca será por filtro, texto, vetor ou híbrida.',
+          payload: {
+            intent: plan.intent || null,
+            query_type: plan.query_type || null,
+            filters,
+            semantic_query: semanticQuery || null,
+            aggregate_pipeline_requested: Array.isArray(plan.aggregate_pipeline) ? plan.aggregate_pipeline : []
+          }
+        },
+        {
+          id: 'planner',
+          eyebrow: 'Query Planner',
+          title: 'Plano estruturado',
+          summary: 'JSON controlado que orienta o backend sem permitir execução arbitrária pelo LLM.',
+          payload: {
+            planner_runtime: {
+              requested: metadata.planner_requested || null,
+              source: metadata.planner_source || null
+            },
+            plan
+          }
+        },
+        {
+          id: 'pipeline',
+          eyebrow: 'Mongo Query Builder',
+          title: 'Aggregation enviada ao MongoDB',
+          summary: 'Pipeline final gerado pelo backend para Aggregate, Search, Vector Search ou Hybrid Search.',
+          payload: pipeline
+        },
+        {
+          id: 'retrieval',
+          eyebrow: 'MongoDB',
+          title: 'Resultados recuperados',
+          summary: 'Amostra dos documentos retornados antes da resposta em linguagem natural.',
+          payload: {
+            returned: results.length,
+            sample: results.slice(0, 5)
+          }
+        },
+        {
+          id: 'answer',
+          eyebrow: 'LLM Responder',
+          title: 'Resposta final',
+          summary: 'Resposta construída depois que o backend já executou a busca controlada.',
+          payload: {
+            model: lastQueryFlow.answer?.model || null,
+            source: lastQueryFlow.answer?.metadata?.rag_answer_source || null,
+            context_docs: lastQueryFlow.answer?.metadata?.rag_context_docs ?? null,
+            answer: lastQueryFlow.answer?.answer || null
+          }
+        }
+      ];
+    }
+
+    function renderQueryFlow(stepId = lastQueryFlow.activeStep || 'prompt') {
+      const steps = getQueryFlowSteps();
+      const active = steps.find((step) => step.id === stepId) || steps[0];
+      lastQueryFlow.activeStep = active.id;
+
+      el.queryFlowSteps.innerHTML = steps.map((step, index) => {
+        const isActive = step.id === active.id;
+        const activeClass = isActive ? 'border-brand-primary bg-emerald-50' : 'border-brand-secondary bg-white hover:border-brand-primary hover:bg-emerald-50';
+
+        return `
+          <button class="query-flow-step rounded-2xl border ${activeClass} p-3 text-left transition" data-step="${step.id}">
+            <span class="text-xs uppercase tracking-[0.18em] text-brand-primary">${String(index + 1).padStart(2, '0')} · ${step.eyebrow}</span>
+            <span class="mt-2 block text-sm font-semibold text-brand-text">${step.title}</span>
+            <span class="mt-2 block text-xs leading-relaxed text-slate-500">${step.summary}</span>
+          </button>
+        `;
+      }).join('');
+
+      el.queryFlowEyebrow.textContent = active.eyebrow;
+      el.queryFlowTitle.textContent = active.title;
+      el.queryFlowSummary.textContent = active.summary;
+      el.queryFlowType.textContent = lastQueryFlow.planner?.plan?.query_type
+        ? String(lastQueryFlow.planner.plan.query_type).toUpperCase()
+        : 'Sem plano';
+      el.queryFlowPreview.textContent = JSON.stringify(active.payload, null, 2);
+
+      document.querySelectorAll('.query-flow-step').forEach((button) => {
+        button.addEventListener('click', () => renderQueryFlow(button.dataset.step));
+      });
+    }
+
+    function addUserMessage(text) {
+      const node = document.createElement('div');
+      node.className = 'message-enter flex justify-end';
+      node.innerHTML = `
+        <div class="max-w-3xl rounded-3xl rounded-tr-md border border-brand-primary bg-brand-primary px-5 py-4 text-sm text-white leading-relaxed shadow-sm">
+          ${escapeHtml(text).replace(/\n/g, '<br>')}
+        </div>
+      `;
+      el.chatMessages.appendChild(node);
+      scrollToBottom();
+    }
+
+    function addAssistantMessage(text) {
+      const node = document.createElement('div');
+      node.className = 'message-enter flex gap-3 max-w-4xl';
+      node.innerHTML = `
+        <div class="w-10 h-10 rounded-2xl bg-brand-primary flex items-center justify-center text-white font-bold shrink-0">B</div>
+        <div class="rounded-3xl rounded-tl-md border border-brand-secondary bg-white px-5 py-4 text-sm text-slate-700 leading-relaxed shadow-sm max-w-3xl">
+          ${escapeHtml(text).replace(/\n/g, '<br>')}
+        </div>
+      `;
+      el.chatMessages.appendChild(node);
+      scrollToBottom();
+    }
+
+    function addTyping() {
+      const id = `typing-${Date.now()}`;
+      const node = document.createElement('div');
+      node.id = id;
+      node.className = 'message-enter flex gap-3 max-w-4xl';
+      node.innerHTML = `
+        <div class="w-10 h-10 rounded-2xl bg-brand-primary flex items-center justify-center text-white font-bold shrink-0">B</div>
+        <div class="rounded-3xl rounded-tl-md border border-brand-secondary bg-white px-5 py-4 shadow-sm">
+          <div class="flex items-center gap-2">
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+          </div>
+        </div>
+      `;
+      el.chatMessages.appendChild(node);
+      scrollToBottom();
+      return id;
+    }
+
+    function removeTyping(id) {
+      const node = document.getElementById(id);
+      if (node) node.remove();
+    }
+
+    function renderPlannerOutput(data) {
+      lastQueryFlow.planner = data;
+      if (Array.isArray(data?.results)) {
+        lastQueryFlow.documents = data.results;
+      }
+      updateDocsBadge();
+      renderQueryFlow(lastQueryFlow.activeStep);
+    }
+
+    function renderPlannerError(error) {
+      lastQueryFlow.planner = {
+        error: 'Não foi possível consultar o Query Planner.',
+        detail: error.message
+      };
+      renderQueryFlow('planner');
+    }
+
+    function getFilters() {
+      return {};
+    }
+
+    async function requestAnswer(question) {
+      const payload = {
+        question,
+        top_k: Number(el.topKInput.value || 5),
+        filters: getFilters()
+      };
+
+      el.topKBadge.textContent = String(payload.top_k);
+
+      const response = await fetch(API_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      return response.json();
+    }
+
+    async function requestPlanner(question) {
+      const response = await fetch(AGENTIC_SEARCH_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          question,
+          use_llm_planner: true,
+          limit: Number(el.topKInput.value || 5)
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      return response.json();
+    }
+
+    function buildMockResponse(question) {
+      const lower = question.toLowerCase();
+      const certificado = lower.includes('certificado');
+      const sp = lower.includes('são paulo') || lower.includes('sp');
+
+      const chunks = [
+        {
+          edital_id: '05959999000114-1-000022/2026',
+          title: 'Aviso de Contratação Direta nº 156/2026',
+          uf: 'AM',
+          orgao_cnpj: '05959999000114',
+          modalidade_licitacao_nome: 'Dispensa',
+          score: 0.931,
+          chunk_text: 'Título: Aviso de Contratação Direta nº 156/2026. Órgão: TRIBUNAL REGIONAL ELEITORAL DO AMAZONAS. Local: Manaus/AM. Modalidade: Dispensa. Situação: Recebendo proposta. Descrição: Aquisição de certificados digitais para servidores da infraestrutura.'
+        },
+        {
+          edital_id: '45780103000150-1-000236/2026',
+          title: 'Aviso de Contratação Direta nº PMJ-2026-121-1/2026',
+          uf: 'SP',
+          orgao_cnpj: '45780103000150',
+          modalidade_licitacao_nome: 'Dispensa',
+          score: 0.904,
+          chunk_text: 'Título: Aviso de Contratação Direta nº PMJ-2026-121-1/2026. Órgão: MUNICIPIO DE JUNDIAI. Local: Jundiaí/SP. Modalidade: Dispensa. Situação: Recebendo proposta. Descrição: Aquisição de certificado digital e-CPF A3 em token (03 anos).'
+        }
+      ];
+
+      return {
+        answer: certificado
+          ? `Encontrei editais com forte aderência ao tema certificado digital. O caso mais claro é o do TRE do Amazonas, voltado à aquisição de certificados digitais para servidores. Também aparece um edital do Município de Jundiaí relacionado à aquisição de certificado digital e-CPF A3 em token. ${sp ? 'Como você citou São Paulo, o edital de Jundiaí é o mais alinhado ao filtro geográfico.' : ''}`
+          : `Com base nos chunks recuperados, há editais relevantes para a sua pergunta. A resposta final do backend pode combinar recuperação vetorial, filtros estruturados e resumo pelo LLM para apresentar só os casos mais aderentes.`,
+        model: 'gpt-4o-mini',
+        retrieved_chunks: sp ? [chunks[1]] : chunks
+      };
+    }
+
+    async function handleSend() {
+      const text = el.promptInput.value.trim();
+      if (!text) return;
+
+      addUserMessage(text);
+      el.promptInput.value = '';
+      el.sendBtn.disabled = true;
+      lastQueryFlow = {
+        question: text,
+        planner: null,
+        answer: null,
+        activeStep: 'prompt',
+        documents: []
+      };
+      updateDocsBadge();
+      renderQueryFlow('prompt');
+      const typingId = addTyping();
+
+      try {
+        let data;
+        let plannerData = null;
+        try {
+          plannerData = await requestPlanner(text);
+          renderPlannerOutput(plannerData);
+        } catch (plannerError) {
+          renderPlannerError(plannerError);
+        }
+
+        try {
+          data = await requestAnswer(text);
+        } catch (error) {
+          if (!el.mockToggle.checked) throw error;
+          data = buildMockResponse(text);
+        }
+
+        lastQueryFlow.answer = data;
+        if (Array.isArray(data.retrieved_chunks) && data.retrieved_chunks.length) {
+          lastQueryFlow.documents = data.retrieved_chunks;
+        } else if (plannerData?.results) {
+          lastQueryFlow.documents = plannerData.results;
+        }
+        if (!lastQueryFlow.planner && data.plan) {
+          lastQueryFlow.planner = {
+            plan: data.plan,
+            pipeline: data.pipeline || [],
+            metadata: data.metadata || {},
+            results: data.retrieved_chunks || []
+          };
+        }
+        renderQueryFlow('answer');
+        updateDocsBadge();
+        removeTyping(typingId);
+        el.modelBadge.textContent = data.model || 'gpt-4o-mini';
+        addAssistantMessage(data.answer || 'Não foi possível gerar a resposta.');
+      } catch (error) {
+        removeTyping(typingId);
+        addAssistantMessage(`Não foi possível consultar o backend agora. Detalhe: ${error.message}`);
+      } finally {
+        el.sendBtn.disabled = false;
+        el.promptInput.focus();
+      }
+    }
+
+    el.sendBtn.addEventListener('click', handleSend);
+    el.openDocsBtn.addEventListener('click', openDocsModal);
+    el.openDocsMobileBtn.addEventListener('click', openDocsModal);
+    el.closeDocsBtn.addEventListener('click', closeDocsModal);
+    el.docsModalBackdrop.addEventListener('click', closeDocsModal);
+
+    el.promptInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        handleSend();
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !el.docsModal.classList.contains('hidden')) {
+        closeDocsModal();
+      }
+    });
+
+    renderQueryFlow('prompt');
+    updateDocsBadge();
+  </script>
+</body>
+</html>
